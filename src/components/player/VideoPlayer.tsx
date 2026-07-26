@@ -14,6 +14,7 @@ import type { MpvAvailability, MpvSnapshot } from "@/types/player";
 let nextPlayerSession = 0;
 const FULLSCREEN_CONTROLS_HIDE_DELAY = 1_400;
 const FULLSCREEN_CONTROLS_FADE_DURATION = 300;
+const FULLSCREEN_VIDEO_RESTORE_DELAY = FULLSCREEN_CONTROLS_FADE_DURATION - 60;
 const PLAYER_OFFSCREEN_OVERSCAN_RATIO = 0.1;
 
 type SeekDraft = {
@@ -195,7 +196,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
     fullscreenClipReleaseTimerRef.current = window.setTimeout(() => {
       setFullscreenControlsReserved(false);
       fullscreenClipReleaseTimerRef.current = null;
-    }, FULLSCREEN_CONTROLS_FADE_DURATION);
+    }, FULLSCREEN_VIDEO_RESTORE_DELAY);
   }, []);
 
   const scheduleFullscreenControlsHide = useCallback(() => {
@@ -408,7 +409,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           config.fullscreen &&
           config.fullscreenControlsReserved &&
           Boolean(controlsRect);
-        const overlayPadding = Math.max(1, Math.round(2 * scale));
+        const overlayPadding = 0;
         const overlayX = showControlsHole && controlsRect
           ? Math.max(0, Math.round((controlsRect.left - rect.left) * scale) - overlayPadding)
           : 0;
@@ -437,7 +438,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           overlayY,
           overlayWidth,
           overlayHeight,
-          overlayRadius: showControlsHole ? Math.round(20 * scale) : 0,
+          overlayRadius: showControlsHole ? Math.round(16 * scale) : 0,
         }).catch(() => undefined);
       });
     };
@@ -652,7 +653,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         "group/player relative aspect-video overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#050506] shadow-[0_24px_80px_rgba(0,0,0,.35)]",
         fullscreen && "fixed inset-0 z-[100] aspect-auto rounded-none border-0 shadow-none",
       )}>
-        {posterUrl ? <img src={posterUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" /> : null}
+        {posterUrl && !playerReady ? <img src={posterUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" /> : null}
         {!availability ? (
           <div className="absolute inset-0 grid place-items-center"><Spinner className="size-6" /></div>
         ) : !availability.available && fallbackUrl ? (
@@ -698,7 +699,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               onFocusCapture={holdFullscreenControls}
               onBlurCapture={revealFullscreenControls}
               className={fullscreen
-                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/25 bg-background p-3 shadow-[0_18px_55px_rgba(0,0,0,.48)]"
+                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border-2 border-white bg-background p-3"
                 : "contents"}
             >
               <Slider
