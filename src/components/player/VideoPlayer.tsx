@@ -13,7 +13,8 @@ import type { MpvAvailability, MpvSnapshot } from "@/types/player";
 
 let nextPlayerSession = 0;
 const FULLSCREEN_CONTROLS_HIDE_DELAY = 1_400;
-const FULLSCREEN_CONTROLS_FADE_DURATION = 220;
+const FULLSCREEN_CONTROLS_FADE_DURATION = 450;
+const PLAYER_OFFSCREEN_OVERSCAN_RATIO = 0.1;
 
 type SeekDraft = {
   sessionId: number;
@@ -396,12 +397,10 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         const config = viewportConfigRef.current;
         const rect = surface.getBoundingClientRect();
         const scale = window.devicePixelRatio || 1;
-        const visibleLeft = Math.max(rect.left, 0);
-        const visibleTop = Math.max(rect.top, config.fullscreen ? 0 : 69);
-        const visibleRight = Math.min(rect.right, window.innerWidth);
-        const visibleBottom = Math.min(rect.bottom, window.innerHeight);
-        const visibleArea = Math.max(0, visibleRight - visibleLeft) * Math.max(0, visibleBottom - visibleTop);
-        const visibleRatio = visibleArea / Math.max(1, rect.width * rect.height);
+        const offscreenMargin = rect.height * PLAYER_OFFSCREEN_OVERSCAN_RATIO;
+        const withinHorizontalViewport = rect.right > 0 && rect.left < window.innerWidth;
+        const withinVerticalOverscan = rect.bottom > -offscreenMargin
+          && rect.top < window.innerHeight + offscreenMargin;
         const fullscreenClipBottom = config.fullscreenControlsReserved
           ? Math.round(config.controlsHeight * scale)
           : Math.max(1, Math.round(2 * scale));
@@ -410,7 +409,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           y: Math.round(rect.top * scale),
           width: Math.round(Math.max(0, rect.width) * scale),
           height: Math.round(Math.max(0, rect.height) * scale),
-          visible: config.active && (config.fullscreen || visibleRatio >= 0.18),
+          visible: config.active && (config.fullscreen || (withinHorizontalViewport && withinVerticalOverscan)),
           cornerRadius: config.fullscreen ? 0 : Math.round(22 * scale),
           clipTop: config.fullscreen ? 0 : Math.round(Math.max(0, 69 - rect.top) * scale),
           clipBottom: config.fullscreen ? fullscreenClipBottom : 0,
@@ -613,6 +612,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         "group/player relative aspect-video overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#050506] shadow-[0_24px_80px_rgba(0,0,0,.35)]",
         fullscreen && "fixed inset-0 z-[100] aspect-auto rounded-none border-0 shadow-none",
       )}>
+        {posterUrl ? <img src={posterUrl} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full object-cover" /> : null}
         {!availability ? (
           <div className="absolute inset-0 grid place-items-center"><Spinner className="size-6" /></div>
         ) : !availability.available && fallbackUrl ? (
@@ -651,12 +651,12 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           inert={fullscreen && !fullscreenControlsVisible}
           className={cn(
             "mt-3 flex min-h-24 flex-col gap-3 rounded-2xl border border-white/[.08] bg-white/[.025] p-3",
-            fullscreen && "fixed inset-x-0 bottom-0 z-[101] m-0 rounded-none border-0 bg-gradient-to-t from-black via-black/95 to-black/45 px-5 pb-5 pt-9 transition duration-200",
+            fullscreen && "fixed inset-x-0 bottom-0 z-[101] m-0 rounded-none border-0 border-t border-white/10 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-12 text-white shadow-[0_-24px_80px_rgba(0,0,0,.18)] backdrop-blur-[2px] transition-[opacity,transform] duration-[450ms] ease-out",
             fullscreen && !fullscreenControlsVisible && "pointer-events-none translate-y-3 opacity-0",
           )}
         >
           {snapshot ? (
-            <>
+            <div className={fullscreen ? "mx-auto flex w-full max-w-[112rem] flex-col gap-3" : "contents"}>
               <Slider
                 aria-label="Playback position"
                 min={0}
@@ -668,7 +668,10 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
                 onValueCommit={([value]) => commitSeek(value)}
                 className="h-4"
               />
-              <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div className={cn(
+                "flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap",
+                fullscreen && "rounded-2xl border border-white/10 bg-black/20 p-1.5 shadow-2xl backdrop-blur-md",
+              )}>
                 <Button
                   size="icon"
                   variant="ghost"
@@ -723,7 +726,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
                   {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                 </Button>
               </div>
-            </>
+            </div>
           ) : <div className="flex w-full flex-1 items-center justify-center gap-2 text-xs text-muted-foreground"><Spinner /> Loading player …</div>}
         </div>
       ) : null}

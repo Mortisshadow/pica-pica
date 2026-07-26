@@ -148,18 +148,18 @@ export function GameDetailPage() {
   return (
     <div className="relative -mt-[69px]">
       <section ref={heroRef} className="relative isolate flex min-h-[clamp(42rem,72svh,62rem)] items-end overflow-hidden pt-[69px]">
-        <motion.div className="absolute inset-0" style={{ opacity: artworkOpacity, scale: artworkScale }}>
+        <motion.div className="absolute inset-0 z-0" style={{ opacity: artworkOpacity, scale: artworkScale }}>
           <GameArtwork title={game.title} start={game.accentStart} end={game.accentEnd} variant="hero" imageUrl={heroUrl} className="size-full" />
         </motion.div>
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(8,9,11,.94)_0%,rgba(8,9,11,.62)_42%,rgba(8,9,11,.12)_72%)]" />
-        <div className="noise" />
+        <div className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(90deg,rgba(8,9,11,.94)_0%,rgba(8,9,11,.62)_42%,rgba(8,9,11,.12)_72%)]" />
+        <div className="noise z-0" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[58%] bg-gradient-to-b from-transparent via-[#08090b]/75 to-[#08090b]" />
-        <div className="absolute inset-x-0 top-[69px] z-[3] mx-auto w-full max-w-[3200px] px-5 pt-8 sm:px-8 lg:px-10">
-          <Button asChild variant="secondary" size="sm" className="border-white/10 bg-background/90 shadow-lg backdrop-blur-md hover:bg-background">
+        <div className="absolute inset-x-0 top-[69px] z-20 mx-auto w-full max-w-[3200px] px-5 pt-8 sm:px-8 lg:px-10">
+          <Button asChild size="sm" className="border border-white/80 bg-white text-black shadow-lg hover:bg-white/90">
             <Link to="/library"><ArrowLeft className="size-4" /> Library</Link>
           </Button>
         </div>
-        <motion.div style={{ y: contentY }} className="relative z-[2] mx-auto w-full max-w-[3200px] px-5 pb-20 pt-32 sm:px-8 lg:px-10 lg:pb-24">
+        <motion.div style={{ y: contentY }} className="relative z-10 mx-auto w-full max-w-[3200px] px-5 pb-20 pt-32 sm:px-8 lg:px-10 lg:pb-24">
           <motion.div initial={{ opacity: 0, y: 25 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               {game.metadataStatus === "unresolved" ? (
@@ -176,14 +176,15 @@ export function GameDetailPage() {
               <Button disabled={!currentClips.length} onClick={() => document.getElementById("all-clips")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                 <Film className="size-4" /> View {pluralizeClips(game.clipCount)}
               </Button>
-              <Button variant="ghost" onClick={() => setEditing(true)}><Edit3 className="size-4" /> Edit metadata</Button>
+              <Button variant="secondary" className="border-white/20 bg-white/[.12] text-white shadow-lg backdrop-blur-md hover:bg-white/[.18]" onClick={() => setEditing(true)}>
+                <Edit3 className="size-4" /> Edit metadata
+              </Button>
             </div>
           </motion.div>
         </motion.div>
       </section>
 
       <section id="clips" className="relative z-10 -mt-24 mx-auto max-w-[3200px] px-5 pb-24 pt-28 sm:px-8 lg:px-10 lg:pt-32">
-        <div className="pointer-events-none absolute inset-x-0 -top-32 h-48 bg-gradient-to-b from-transparent via-background/90 to-background" />
         <div className="relative mb-7">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Replay Buffer</p>
           <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Your latest moments</h2>
