@@ -13,8 +13,6 @@ import type { MpvAvailability, MpvSnapshot } from "@/types/player";
 
 let nextPlayerSession = 0;
 const FULLSCREEN_CONTROLS_HIDE_DELAY = 1_400;
-const FULLSCREEN_CONTROLS_FADE_DURATION = 300;
-const FULLSCREEN_VIDEO_RESTORE_DELAY = FULLSCREEN_CONTROLS_FADE_DURATION - 60;
 const PLAYER_OFFSCREEN_OVERSCAN_RATIO = 0.1;
 
 type SeekDraft = {
@@ -162,7 +160,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   const [fullscreenControlsVisible, setFullscreenControlsVisible] = useState(true);
   const [fullscreenControlsReserved, setFullscreenControlsReserved] = useState(true);
   const fullscreenControlsTimerRef = useRef<number | null>(null);
-  const fullscreenClipReleaseTimerRef = useRef<number | null>(null);
   const [seekDraft, setSeekDraft] = useState<SeekDraft | null>(null);
   const [volumeDraft, setVolumeDraft] = useState<{ sessionId: number; value: number } | null>(null);
   const current = playback?.clipId === selected?.id ? playback : null;
@@ -184,19 +181,11 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
       window.clearTimeout(fullscreenControlsTimerRef.current);
       fullscreenControlsTimerRef.current = null;
     }
-    if (fullscreenClipReleaseTimerRef.current !== null) {
-      window.clearTimeout(fullscreenClipReleaseTimerRef.current);
-      fullscreenClipReleaseTimerRef.current = null;
-    }
   }, []);
 
   const hideFullscreenControls = useCallback(() => {
     setFullscreenControlsVisible(false);
-    if (fullscreenClipReleaseTimerRef.current !== null) window.clearTimeout(fullscreenClipReleaseTimerRef.current);
-    fullscreenClipReleaseTimerRef.current = window.setTimeout(() => {
-      setFullscreenControlsReserved(false);
-      fullscreenClipReleaseTimerRef.current = null;
-    }, FULLSCREEN_VIDEO_RESTORE_DELAY);
+    setFullscreenControlsReserved(false);
   }, []);
 
   const scheduleFullscreenControlsHide = useCallback(() => {
@@ -218,10 +207,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
 
   const revealFullscreenControls = useCallback(() => {
     if (!fullscreen) return;
-    if (fullscreenClipReleaseTimerRef.current !== null) {
-      window.clearTimeout(fullscreenClipReleaseTimerRef.current);
-      fullscreenClipReleaseTimerRef.current = null;
-    }
     setFullscreenControlsReserved(true);
     setFullscreenControlsVisible(true);
     scheduleFullscreenControlsHide();
@@ -686,7 +671,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           inert={fullscreen && !fullscreenControlsVisible}
           className={cn(
             "mt-3 flex min-h-24 flex-col gap-3 rounded-2xl border border-white/[.08] bg-white/[.025] p-3",
-            fullscreen && "pointer-events-none fixed inset-x-0 bottom-0 z-[101] m-0 min-h-0 rounded-none border-0 bg-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-0 text-white shadow-none transition-opacity duration-300 ease-out",
+            fullscreen && "pointer-events-none fixed inset-x-0 bottom-0 z-[101] m-0 min-h-0 rounded-none border-0 bg-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-0 text-white shadow-none",
             fullscreen && !fullscreenControlsVisible && "pointer-events-none opacity-0",
           )}
         >
