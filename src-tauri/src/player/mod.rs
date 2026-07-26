@@ -4,11 +4,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(windows))]
 use std::path::{Path, PathBuf};
 
-mod overlay;
 #[cfg(windows)]
 mod windows;
-
-pub use overlay::{close_controls_overlay, set_controls_overlay};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

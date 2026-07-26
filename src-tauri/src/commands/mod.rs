@@ -6,10 +6,7 @@ use crate::models::{
     ApiKeyUpdate, BootstrapState, ClipCursor, ClipPage, CustomArtworkUpdate, LibrarySnapshot,
     MetadataSearchResult, MetadataSelection, MetadataUpdate, ProviderSettings, ScanResult,
 };
-use crate::player::{
-    MpvAvailability, MpvService, MpvSnapshot, MpvViewport, close_controls_overlay,
-    set_controls_overlay,
-};
+use crate::player::{MpvAvailability, MpvService, MpvSnapshot, MpvViewport};
 use crate::video::FfmpegTools;
 use std::path::{Path, PathBuf};
 use tauri::{Manager, State};
@@ -129,16 +126,6 @@ pub async fn mpv_load_clip(
 #[tauri::command]
 pub fn mpv_set_viewport(viewport: MpvViewport, state: State<'_, AppState>) -> AppResult<()> {
     state.mpv.set_viewport(&viewport)
-}
-
-#[tauri::command]
-pub fn mpv_set_controls_overlay(visible: bool, app: tauri::AppHandle) -> AppResult<bool> {
-    set_controls_overlay(&app, visible)
-}
-
-#[tauri::command]
-pub fn mpv_close_controls_overlay(app: tauri::AppHandle) -> AppResult<()> {
-    close_controls_overlay(&app)
 }
 
 #[tauri::command]

@@ -87,16 +87,6 @@ export const libraryClient = {
     return invoke<void>("mpv_set_viewport", { viewport });
   },
 
-  async mpvControlsOverlay(visible: boolean): Promise<boolean> {
-    if (!isTauri()) return false;
-    return invoke<boolean>("mpv_set_controls_overlay", { visible });
-  },
-
-  async closeMpvControlsOverlay(): Promise<void> {
-    if (!isTauri()) return;
-    return invoke<void>("mpv_close_controls_overlay");
-  },
-
   async mpvSnapshot(): Promise<MpvSnapshot> {
     return invoke<MpvSnapshot>("get_mpv_snapshot");
   },

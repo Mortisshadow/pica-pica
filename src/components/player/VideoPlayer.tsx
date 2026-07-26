@@ -1,6 +1,5 @@
 import { AlertCircle, ChevronLeft, ChevronRight, Film, LayoutGrid, Maximize2, Minimize2, MonitorPlay, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { emitTo, listen } from "@tauri-apps/api/event";
 import { ClipCard } from "@/components/library/ClipCard";
 import { GameArtwork } from "@/components/library/GameArtwork";
 import { Badge } from "@/components/ui/badge";
@@ -158,9 +157,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   const [availability, setAvailability] = useState<MpvAvailability | null>(null);
   const [playback, setPlayback] = useState<{ clipId: string; sessionId: number; snapshot: MpvSnapshot | null; error: string | null } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [fullscreenOverlayActive, setFullscreenOverlayActive] = useState(false);
-  const fullscreenRef = useRef(false);
-  const fullscreenOverlayActiveRef = useRef(false);
   const [fullscreenControlsVisible, setFullscreenControlsVisible] = useState(true);
   const [fullscreenControlsReserved, setFullscreenControlsReserved] = useState(true);
   const fullscreenControlsTimerRef = useRef<number | null>(null);
@@ -177,19 +173,8 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   const viewportConfigRef = useRef({
     active,
     fullscreen,
-    fullscreenOverlayActive,
     fullscreenControlsReserved,
   });
-
-  const publishFullscreenControlsState = useCallback(() => {
-    if (!libraryClient.isDesktop() || !fullscreenOverlayActive) return;
-    void emitTo("player-controls", "pica-player-controls-state", {
-      previousAvailable: Boolean(previousClip),
-      previousTitle: previousClip?.fileName ?? null,
-      nextAvailable,
-      navigationPending,
-    }).catch(() => undefined);
-  }, [fullscreenOverlayActive, navigationPending, nextAvailable, previousClip]);
 
   const clearFullscreenControlTimers = useCallback(() => {
     if (fullscreenControlsTimerRef.current !== null) {
@@ -233,68 +218,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
     setFullscreenControlsReserved(true);
     setFullscreenControlsVisible(true);
   }, [clearFullscreenControlTimers, fullscreen]);
-
-  const leaveFullscreen = useCallback(async () => {
-    if (fullscreenOverlayActive) {
-      await libraryClient.mpvControlsOverlay(false).catch(() => false);
-    }
-    await libraryClient.setFullscreen(false);
-    if (fullscreenOverlayActive) {
-      await libraryClient.closeMpvControlsOverlay().catch(() => undefined);
-    }
-    setFullscreen(false);
-    setFullscreenOverlayActive(false);
-    resetFullscreenControls();
-  }, [fullscreenOverlayActive, resetFullscreenControls]);
-
-  const enterFullscreen = useCallback(async () => {
-    await libraryClient.setFullscreen(true);
-    setFullscreen(true);
-    resetFullscreenControls();
-    const overlayActive = await libraryClient.mpvControlsOverlay(true).catch(() => false);
-    setFullscreenOverlayActive(overlayActive);
-  }, [resetFullscreenControls]);
-
-  useEffect(() => {
-    if (!libraryClient.isDesktop()) return;
-    let mounted = true;
-    const unlisten: Array<() => void> = [];
-    void Promise.all([
-      listen<{ action: "previous" | "next" | "exit" | "interaction-start" | "interaction-end" }>(
-        "pica-player-controls-action",
-        ({ payload }) => {
-          if (!mounted) return;
-          if (payload.action === "previous") onPrevious();
-          if (payload.action === "next") onNext();
-          if (payload.action === "exit") void leaveFullscreen().catch(() => undefined);
-          if (payload.action === "interaction-start") holdFullscreenControls();
-          if (payload.action === "interaction-end") revealFullscreenControls();
-        },
-      ),
-      listen("pica-player-controls-ready", () => {
-        if (mounted) publishFullscreenControlsState();
-      }),
-    ]).then((disposers) => {
-      if (!mounted) {
-        disposers.forEach((dispose) => dispose());
-        return;
-      }
-      unlisten.push(...disposers);
-    });
-    return () => {
-      mounted = false;
-      unlisten.forEach((dispose) => dispose());
-    };
-  }, [holdFullscreenControls, leaveFullscreen, onNext, onPrevious, publishFullscreenControlsState, revealFullscreenControls]);
-
-  useEffect(() => {
-    publishFullscreenControlsState();
-  }, [publishFullscreenControlsState]);
-
-  useEffect(() => {
-    if (!fullscreenOverlayActive || !fullscreen) return;
-    void libraryClient.mpvControlsOverlay(fullscreenControlsVisible).catch(() => undefined);
-  }, [fullscreen, fullscreenControlsVisible, fullscreenOverlayActive]);
   useEffect(() => {
     let mounted = true;
     void libraryClient
@@ -356,27 +279,28 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         return;
       }
       if (event.key === "Escape" && fullscreen) {
-        void leaveFullscreen().catch(() => undefined);
+        void libraryClient.setFullscreen(false).then(() => {
+          setFullscreen(false);
+          resetFullscreenControls();
+        });
       } else if (event.key.toLocaleLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const target = event.target as HTMLElement | null;
         if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
-        void (fullscreen ? leaveFullscreen() : enterFullscreen()).catch(() => undefined);
+        const next = !fullscreen;
+        void libraryClient.setFullscreen(next).then(() => {
+          setFullscreen(next);
+          resetFullscreenControls();
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [enterFullscreen, fullscreen, fullscreenControlsVisible, leaveFullscreen, resetFullscreenControls]);
-
-  useEffect(() => {
-    fullscreenRef.current = fullscreen;
-    fullscreenOverlayActiveRef.current = fullscreenOverlayActive;
-  }, [fullscreen, fullscreenOverlayActive]);
+  }, [fullscreen, fullscreenControlsVisible, resetFullscreenControls]);
 
   useEffect(() => () => {
     clearFullscreenControlTimers();
-    if (fullscreenOverlayActiveRef.current) void libraryClient.closeMpvControlsOverlay();
-    if (fullscreenRef.current) void libraryClient.setFullscreen(false);
-  }, [clearFullscreenControlTimers]);
+    if (fullscreen) void libraryClient.setFullscreen(false);
+  }, [clearFullscreenControlTimers, fullscreen]);
 
   useEffect(() => {
     if (fullscreenControlsTimerRef.current !== null) window.clearTimeout(fullscreenControlsTimerRef.current);
@@ -429,11 +353,10 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
     viewportConfigRef.current = {
       active,
       fullscreen,
-      fullscreenOverlayActive,
       fullscreenControlsReserved,
     };
     viewportUpdateRef.current();
-  }, [active, fullscreen, fullscreenControlsReserved, fullscreenOverlayActive]);
+  }, [active, fullscreen, fullscreenControlsReserved]);
 
   useEffect(() => {
     const surface = surfaceRef.current;
@@ -469,7 +392,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         const controlsRect = controlsRef.current?.getBoundingClientRect();
         const showControlsHole =
           config.fullscreen &&
-          !config.fullscreenOverlayActive &&
           config.fullscreenControlsReserved &&
           Boolean(controlsRect);
         const overlayPadding = Math.max(1, Math.round(2 * scale));
@@ -485,9 +407,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         const overlayHeight = showControlsHole && controlsRect
           ? Math.round(controlsRect.height * scale) + overlayPadding * 2
           : 0;
-        const fullscreenClipBottom = config.fullscreen &&
-          !config.fullscreenOverlayActive &&
-          !config.fullscreenControlsReserved
+        const fullscreenClipBottom = config.fullscreen && !config.fullscreenControlsReserved
           ? Math.max(1, Math.round(2 * scale))
           : 0;
         void libraryClient.mpvViewport({
@@ -702,7 +622,14 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   };
 
   const toggleFullscreen = () => {
-    void (fullscreen ? leaveFullscreen() : enterFullscreen()).catch(() => undefined);
+    const next = !fullscreen;
+    void libraryClient
+      .setFullscreen(next)
+      .then(() => {
+        setFullscreen(next);
+        resetFullscreenControls();
+      })
+      .catch(() => undefined);
   };
 
   return (
@@ -738,7 +665,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         ) : null}
       </div>
 
-      {availability?.available && (!fullscreen || !fullscreenOverlayActive) ? (
+      {availability?.available ? (
         <div
           aria-hidden={fullscreen && !fullscreenControlsVisible}
           inert={fullscreen && !fullscreenControlsVisible}
