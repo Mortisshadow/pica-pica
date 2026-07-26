@@ -394,7 +394,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           config.fullscreen &&
           config.fullscreenControlsReserved &&
           Boolean(controlsRect);
-        const overlayPadding = 0;
+        const overlayPadding = Math.max(1, Math.round(2 * scale));
         const overlayX = showControlsHole && controlsRect
           ? Math.max(0, Math.round((controlsRect.left - rect.left) * scale) - overlayPadding)
           : 0;
@@ -423,7 +423,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           overlayY,
           overlayWidth,
           overlayHeight,
-          overlayRadius: showControlsHole ? Math.round(16 * scale) : 0,
+          overlayRadius: showControlsHole ? Math.round(18 * scale) : 0,
         }).catch(() => undefined);
       });
     };
@@ -684,7 +684,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               onFocusCapture={holdFullscreenControls}
               onBlurCapture={revealFullscreenControls}
               className={fullscreen
-                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border-2 border-white bg-background p-3"
+                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/15 bg-background p-3"
                 : "contents"}
             >
               <Slider
