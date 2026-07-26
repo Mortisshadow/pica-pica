@@ -13,7 +13,7 @@ import type { MpvAvailability, MpvSnapshot } from "@/types/player";
 
 let nextPlayerSession = 0;
 const FULLSCREEN_CONTROLS_HIDE_DELAY = 1_400;
-const FULLSCREEN_CONTROLS_FADE_DURATION = 450;
+const FULLSCREEN_CONTROLS_FADE_DURATION = 300;
 const PLAYER_OFFSCREEN_OVERSCAN_RATIO = 0.1;
 
 type SeekDraft = {
@@ -408,7 +408,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           config.fullscreen &&
           config.fullscreenControlsReserved &&
           Boolean(controlsRect);
-        const overlayPadding = Math.round(8 * scale);
+        const overlayPadding = Math.max(1, Math.round(2 * scale));
         const overlayX = showControlsHole && controlsRect
           ? Math.max(0, Math.round((controlsRect.left - rect.left) * scale) - overlayPadding)
           : 0;
@@ -685,8 +685,8 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           inert={fullscreen && !fullscreenControlsVisible}
           className={cn(
             "mt-3 flex min-h-24 flex-col gap-3 rounded-2xl border border-white/[.08] bg-white/[.025] p-3",
-            fullscreen && "pointer-events-none fixed inset-x-0 bottom-0 z-[101] m-0 min-h-0 rounded-none border-0 bg-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-0 text-white shadow-none transition-[opacity,transform] duration-[450ms] ease-out",
-            fullscreen && !fullscreenControlsVisible && "pointer-events-none translate-y-3 opacity-0",
+            fullscreen && "pointer-events-none fixed inset-x-0 bottom-0 z-[101] m-0 min-h-0 rounded-none border-0 bg-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-0 text-white shadow-none transition-opacity duration-300 ease-out",
+            fullscreen && !fullscreenControlsVisible && "pointer-events-none opacity-0",
           )}
         >
           {snapshot?.mediaReady ? (
@@ -698,7 +698,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               onFocusCapture={holdFullscreenControls}
               onBlurCapture={revealFullscreenControls}
               className={fullscreen
-                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/12 bg-background/90 p-3 shadow-[0_24px_90px_rgba(0,0,0,.55)] backdrop-blur-xl"
+                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/25 bg-background p-3 shadow-[0_18px_55px_rgba(0,0,0,.48)]"
                 : "contents"}
             >
               <Slider
