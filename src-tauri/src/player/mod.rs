@@ -27,6 +27,11 @@ pub struct MpvViewport {
     pub corner_radius: i32,
     pub clip_top: i32,
     pub clip_bottom: i32,
+    pub overlay_x: i32,
+    pub overlay_y: i32,
+    pub overlay_width: i32,
+    pub overlay_height: i32,
+    pub overlay_radius: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -40,6 +45,7 @@ pub struct MpvSnapshot {
     pub seeking: bool,
     pub volume: f64,
     pub muted: bool,
+    pub media_ready: bool,
     pub error: Option<String>,
 }
 

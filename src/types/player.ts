@@ -13,6 +13,11 @@ export interface MpvViewport {
   cornerRadius: number;
   clipTop: number;
   clipBottom: number;
+  overlayX: number;
+  overlayY: number;
+  overlayWidth: number;
+  overlayHeight: number;
+  overlayRadius: number;
 }
 
 export interface MpvSnapshot {
@@ -24,5 +29,6 @@ export interface MpvSnapshot {
   seeking: boolean;
   volume: number;
   muted: boolean;
+  mediaReady: boolean;
   error: string | null;
 }

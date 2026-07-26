@@ -158,7 +158,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   const [availability, setAvailability] = useState<MpvAvailability | null>(null);
   const [playback, setPlayback] = useState<{ clipId: string; sessionId: number; snapshot: MpvSnapshot | null; error: string | null } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [controlsHeight, setControlsHeight] = useState(96);
   const [fullscreenControlsVisible, setFullscreenControlsVisible] = useState(true);
   const [fullscreenControlsReserved, setFullscreenControlsReserved] = useState(true);
   const fullscreenControlsTimerRef = useRef<number | null>(null);
@@ -167,14 +166,14 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   const [volumeDraft, setVolumeDraft] = useState<{ sessionId: number; value: number } | null>(null);
   const current = playback?.clipId === selected?.id ? playback : null;
   const snapshot = current?.snapshot ?? null;
-  const playerReady = Boolean(snapshot);
+  const snapshotAvailable = Boolean(snapshot);
+  const playerReady = Boolean(snapshot?.mediaReady);
   const error = current?.error ?? null;
   const fallbackUrl = libraryClient.assetUrl(selected?.compatible ? selected.path : null);
   const posterUrl = libraryClient.assetUrl(selected?.thumbnailPath ?? null);
   const gameHeroUrl = libraryClient.assetUrl(game.heroPath);
   const viewportConfigRef = useRef({
     active,
-    controlsHeight,
     fullscreen,
     fullscreenControlsReserved,
   });
@@ -251,16 +250,6 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
     reportHeight();
     return () => observer.disconnect();
   }, [onSurfaceHeight]);
-
-  useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-    const reportHeight = () => setControlsHeight(Math.ceil(controls.getBoundingClientRect().height));
-    const observer = new ResizeObserver(reportHeight);
-    observer.observe(controls);
-    reportHeight();
-    return () => observer.disconnect();
-  }, [availability?.available]);
 
   useEffect(() => {
     if (!selected || !availability?.available) return;
@@ -346,7 +335,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
   }, [fullscreen, hideFullscreenControls, snapshot?.paused]);
 
   useEffect(() => {
-    if (!current?.sessionId || !playerReady) return;
+    if (!current?.sessionId || !snapshotAvailable) return;
     let mounted = true;
     let pollTimer: number | null = null;
     const poll = () => {
@@ -372,22 +361,35 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
       mounted = false;
       if (pollTimer !== null) window.clearTimeout(pollTimer);
     };
-  }, [current?.sessionId, playerReady]);
+  }, [current?.sessionId, snapshotAvailable]);
 
   useEffect(() => {
     viewportConfigRef.current = {
       active,
-      controlsHeight,
       fullscreen,
       fullscreenControlsReserved,
     };
     viewportUpdateRef.current();
-  }, [active, controlsHeight, fullscreen, fullscreenControlsReserved]);
+  }, [active, fullscreen, fullscreenControlsReserved]);
 
   useEffect(() => {
     const surface = surfaceRef.current;
     if (!surface || !availability?.available || !current?.sessionId || !playerReady) {
-      void libraryClient.mpvViewport({ x: 0, y: 0, width: 0, height: 0, visible: false, cornerRadius: 0, clipTop: 0, clipBottom: 0 }).catch(() => undefined);
+      void libraryClient.mpvViewport({
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        visible: false,
+        cornerRadius: 0,
+        clipTop: 0,
+        clipBottom: 0,
+        overlayX: 0,
+        overlayY: 0,
+        overlayWidth: 0,
+        overlayHeight: 0,
+        overlayRadius: 0,
+      }).catch(() => undefined);
       return;
     }
     let frame = 0;
@@ -401,9 +403,27 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
         const withinHorizontalViewport = rect.right > 0 && rect.left < window.innerWidth;
         const withinVerticalOverscan = rect.bottom > -offscreenMargin
           && rect.top < window.innerHeight + offscreenMargin;
-        const fullscreenClipBottom = config.fullscreenControlsReserved
-          ? Math.round(config.controlsHeight * scale)
-          : Math.max(1, Math.round(2 * scale));
+        const controlsRect = controlsRef.current?.getBoundingClientRect();
+        const showControlsHole =
+          config.fullscreen &&
+          config.fullscreenControlsReserved &&
+          Boolean(controlsRect);
+        const overlayPadding = Math.round(8 * scale);
+        const overlayX = showControlsHole && controlsRect
+          ? Math.max(0, Math.round((controlsRect.left - rect.left) * scale) - overlayPadding)
+          : 0;
+        const overlayY = showControlsHole && controlsRect
+          ? Math.max(0, Math.round((controlsRect.top - rect.top) * scale) - overlayPadding)
+          : 0;
+        const overlayWidth = showControlsHole && controlsRect
+          ? Math.round(controlsRect.width * scale) + overlayPadding * 2
+          : 0;
+        const overlayHeight = showControlsHole && controlsRect
+          ? Math.round(controlsRect.height * scale) + overlayPadding * 2
+          : 0;
+        const fullscreenClipBottom = config.fullscreen && !config.fullscreenControlsReserved
+          ? Math.max(1, Math.round(2 * scale))
+          : 0;
         void libraryClient.mpvViewport({
           x: Math.round(rect.left * scale),
           y: Math.round(rect.top * scale),
@@ -413,6 +433,11 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
           cornerRadius: config.fullscreen ? 0 : Math.round(22 * scale),
           clipTop: config.fullscreen ? 0 : Math.round(Math.max(0, 69 - rect.top) * scale),
           clipBottom: config.fullscreen ? fullscreenClipBottom : 0,
+          overlayX,
+          overlayY,
+          overlayWidth,
+          overlayHeight,
+          overlayRadius: showControlsHole ? Math.round(20 * scale) : 0,
         }).catch(() => undefined);
       });
     };
@@ -420,6 +445,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
     const resizeObserver = new ResizeObserver(update);
     const intersectionObserver = new IntersectionObserver(update, { threshold: [0, 1] });
     resizeObserver.observe(surface);
+    if (controlsRef.current) resizeObserver.observe(controlsRef.current);
     intersectionObserver.observe(surface);
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
@@ -435,7 +461,21 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
       window.removeEventListener("resize", update);
       window.visualViewport?.removeEventListener("resize", update);
       window.visualViewport?.removeEventListener("scroll", update);
-      void libraryClient.mpvViewport({ x: 0, y: 0, width: 0, height: 0, visible: false, cornerRadius: 0, clipTop: 0, clipBottom: 0 }).catch(() => undefined);
+      void libraryClient.mpvViewport({
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        visible: false,
+        cornerRadius: 0,
+        clipTop: 0,
+        clipBottom: 0,
+        overlayX: 0,
+        overlayY: 0,
+        overlayWidth: 0,
+        overlayHeight: 0,
+        overlayRadius: 0,
+      }).catch(() => undefined);
     };
   }, [availability?.available, current?.sessionId, playerReady]);
 
@@ -634,29 +674,33 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               </div>
             </div>
           </>
-        ) : !current?.snapshot ? (
+        ) : !current?.snapshot?.mediaReady ? (
           <div className="absolute inset-0 grid place-items-center"><div className="flex items-center gap-3 text-sm text-white/60"><Spinner /> Starting libmpv …</div></div>
         ) : null}
       </div>
 
       {availability?.available ? (
         <div
-          ref={controlsRef}
-          onPointerEnter={holdFullscreenControls}
-          onPointerMove={holdFullscreenControls}
-          onPointerLeave={revealFullscreenControls}
-          onFocusCapture={holdFullscreenControls}
-          onBlurCapture={revealFullscreenControls}
           aria-hidden={fullscreen && !fullscreenControlsVisible}
           inert={fullscreen && !fullscreenControlsVisible}
           className={cn(
             "mt-3 flex min-h-24 flex-col gap-3 rounded-2xl border border-white/[.08] bg-white/[.025] p-3",
-            fullscreen && "fixed inset-x-0 bottom-0 z-[101] m-0 rounded-none border-0 border-t border-white/10 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-12 text-white shadow-[0_-24px_80px_rgba(0,0,0,.18)] backdrop-blur-[2px] transition-[opacity,transform] duration-[450ms] ease-out",
+            fullscreen && "pointer-events-none fixed inset-x-0 bottom-0 z-[101] m-0 min-h-0 rounded-none border-0 bg-transparent px-[clamp(1rem,3vw,3rem)] pb-5 pt-0 text-white shadow-none transition-[opacity,transform] duration-[450ms] ease-out",
             fullscreen && !fullscreenControlsVisible && "pointer-events-none translate-y-3 opacity-0",
           )}
         >
-          {snapshot ? (
-            <div className={fullscreen ? "mx-auto flex w-full max-w-[112rem] flex-col gap-3" : "contents"}>
+          {snapshot?.mediaReady ? (
+            <div
+              ref={controlsRef}
+              onPointerEnter={holdFullscreenControls}
+              onPointerMove={holdFullscreenControls}
+              onPointerLeave={revealFullscreenControls}
+              onFocusCapture={holdFullscreenControls}
+              onBlurCapture={revealFullscreenControls}
+              className={fullscreen
+                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/12 bg-background/90 p-3 shadow-[0_24px_90px_rgba(0,0,0,.55)] backdrop-blur-xl"
+                : "contents"}
+            >
               <Slider
                 aria-label="Playback position"
                 min={0}
@@ -670,7 +714,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               />
               <div className={cn(
                 "flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap",
-                fullscreen && "rounded-2xl border border-white/10 bg-black/20 p-1.5 shadow-2xl backdrop-blur-md",
+                fullscreen && "px-0.5",
               )}>
                 <Button
                   size="icon"

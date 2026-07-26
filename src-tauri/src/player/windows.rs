@@ -7,7 +7,9 @@ use std::ptr;
 use std::sync::{Arc, Mutex};
 use tauri::WebviewWindow;
 use windows::Win32::Foundation::{HINSTANCE, HWND};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateRoundRectRgn, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{
+    CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, HWND_TOP, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
@@ -117,6 +119,7 @@ struct Player {
     host: HWND,
     session_id: u64,
     status: String,
+    session_path: Option<String>,
     pending_audio_path: Option<String>,
 }
 
@@ -134,6 +137,7 @@ impl Player {
             host,
             session_id: 0,
             status: "idle".to_owned(),
+            session_path: None,
             pending_audio_path: None,
         };
         let wid = host.0 as usize as u32;
@@ -146,6 +150,7 @@ impl Player {
             ("input-cursor", "no".to_owned()),
             ("cursor-autohide", "no".to_owned()),
             ("input-vo-keyboard", "no".to_owned()),
+            ("resume-playback", "no".to_owned()),
             ("terminal", "no".to_owned()),
         ] {
             player.set_option(name, &value)?;
@@ -190,10 +195,12 @@ impl Player {
         let path = path.to_string_lossy().into_owned();
         self.session_id = session_id;
         self.status = "loading".to_owned();
+        self.session_path = Some(path.clone());
         self.pending_audio_path = Some(path.clone());
+        self.set_flag("pause", true)?;
         self.set_string("lavfi-complex", "")?;
         self.set_string("aid", "auto")?;
-        self.command(&["loadfile", &path, "replace"])
+        self.command(&["loadfile", &path, "replace", "-1", "start=0"])
     }
 
     fn get_double(&self, name: &str) -> Option<f64> {
@@ -306,6 +313,20 @@ impl Player {
         ])
     }
 
+    fn paths_match(left: &str, right: &str) -> bool {
+        left.replace('\\', "/").to_lowercase() == right.replace('\\', "/").to_lowercase()
+    }
+
+    fn media_ready(&self) -> bool {
+        let Some(expected_path) = self.session_path.as_deref() else {
+            return false;
+        };
+        let Some(active_path) = self.get_string("path") else {
+            return false;
+        };
+        self.pending_audio_path.is_none() && Self::paths_match(&active_path, expected_path)
+    }
+
     fn configure_all_audio_tracks(&mut self) {
         let Some(expected_path) = self.pending_audio_path.clone() else {
             return;
@@ -313,9 +334,7 @@ impl Player {
         let Some(active_path) = self.get_string("path") else {
             return;
         };
-        if active_path.replace('\\', "/").to_lowercase()
-            != expected_path.replace('\\', "/").to_lowercase()
-        {
+        if !Self::paths_match(&active_path, &expected_path) {
             return;
         }
         let count = self.get_i64("track-list/count").unwrap_or_default().max(0);
@@ -330,29 +349,52 @@ impl Player {
             })
             .filter_map(|index| self.get_i64(&format!("track-list/{index}/id")))
             .collect::<Vec<_>>();
-        self.pending_audio_path = None;
-        if track_ids.len() < 2 {
-            return;
+        if track_ids.len() >= 2 {
+            let inputs = track_ids
+                .iter()
+                .map(|track_id| format!("[aid{track_id}]"))
+                .collect::<String>();
+            let filter = format!(
+                "{inputs}amix=inputs={}:duration=longest:dropout_transition=0[ao]",
+                track_ids.len()
+            );
+            let _ = self.set_string("lavfi-complex", &filter);
         }
-        let inputs = track_ids
-            .iter()
-            .map(|track_id| format!("[aid{track_id}]"))
-            .collect::<String>();
-        let filter = format!(
-            "{inputs}amix=inputs={}:duration=longest:dropout_transition=0[ao]",
-            track_ids.len()
-        );
-        let _ = self.set_string("lavfi-complex", &filter);
+        let _ = self.seek(0.0, true);
+        let _ = self.set_flag("pause", false);
+        self.pending_audio_path = None;
+    }
+
+    fn loading_snapshot(&self) -> MpvSnapshot {
+        MpvSnapshot {
+            session_id: self.session_id,
+            status: "loading".to_owned(),
+            position_seconds: 0.0,
+            duration_seconds: None,
+            paused: false,
+            seeking: false,
+            volume: self.get_double("volume").unwrap_or(100.0),
+            muted: self.get_flag("mute").unwrap_or(false),
+            media_ready: false,
+            error: None,
+        }
     }
 
     fn snapshot(&mut self) -> MpvSnapshot {
         self.configure_all_audio_tracks();
-        let position_seconds = self.get_double("time-pos").unwrap_or_default();
-        let duration_seconds = self.get_double("duration").filter(|value| *value > 0.0);
-        let paused = self.get_flag("pause").unwrap_or(false);
-        let seeking = self.get_flag("seeking").unwrap_or(false);
+        let media_ready = self.media_ready();
+        let position_seconds = media_ready
+            .then(|| self.get_double("time-pos").unwrap_or_default())
+            .unwrap_or_default();
+        let duration_seconds = media_ready
+            .then(|| self.get_double("duration").filter(|value| *value > 0.0))
+            .flatten();
+        let paused = media_ready && self.get_flag("pause").unwrap_or(false);
+        let seeking = media_ready && self.get_flag("seeking").unwrap_or(false);
         let idle = self.get_flag("core-idle").unwrap_or(true);
-        if duration_seconds.is_some() {
+        if !media_ready {
+            self.status = "loading".to_owned();
+        } else if duration_seconds.is_some() {
             self.status = if paused { "paused" } else { "playing" }.to_owned();
         } else if !idle {
             self.status = "loading".to_owned();
@@ -366,6 +408,7 @@ impl Player {
             seeking,
             volume: self.get_double("volume").unwrap_or(100.0),
             muted: self.get_flag("mute").unwrap_or(false),
+            media_ready,
             error: None,
         }
     }
@@ -471,7 +514,7 @@ impl MpvService {
         }
         let player = guard.as_mut().expect("player initialized");
         player.load(path, session_id).map_err(AppError::Task)?;
-        Ok(player.snapshot())
+        Ok(player.loading_snapshot())
     }
 
     pub fn set_viewport(&self, viewport: &MpvViewport) -> AppResult<()> {
@@ -483,7 +526,11 @@ impl MpvService {
             return Ok(());
         };
         unsafe {
-            if !viewport.visible || viewport.width <= 0 || viewport.height <= 0 {
+            if !viewport.visible
+                || viewport.width <= 0
+                || viewport.height <= 0
+                || !player.media_ready()
+            {
                 let _ = ShowWindow(player.host, SW_HIDE);
                 return Ok(());
             }
@@ -502,6 +549,27 @@ impl MpvService {
             } else {
                 CreateRectRgn(0, clip_top, viewport.width + 1, region_bottom + 1)
             };
+            if viewport.overlay_width > 0 && viewport.overlay_height > 0 {
+                let overlay_left = viewport.overlay_x.clamp(0, viewport.width);
+                let overlay_top = viewport.overlay_y.clamp(clip_top, region_bottom);
+                let overlay_right =
+                    (overlay_left + viewport.overlay_width).clamp(overlay_left, viewport.width);
+                let overlay_bottom =
+                    (overlay_top + viewport.overlay_height).clamp(overlay_top, region_bottom);
+                if overlay_right > overlay_left && overlay_bottom > overlay_top {
+                    let diameter = viewport.overlay_radius.max(0) * 2;
+                    let overlay_region = CreateRoundRectRgn(
+                        overlay_left,
+                        overlay_top,
+                        overlay_right + 1,
+                        overlay_bottom + 1,
+                        diameter,
+                        diameter,
+                    );
+                    let _ = CombineRgn(Some(region), Some(region), Some(overlay_region), RGN_DIFF);
+                    let _ = DeleteObject(overlay_region.into());
+                }
+            }
             let _ = SetWindowRgn(player.host, Some(region), true);
             SetWindowPos(
                 player.host,
