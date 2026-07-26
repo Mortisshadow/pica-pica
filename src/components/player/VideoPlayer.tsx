@@ -684,7 +684,7 @@ function NativeMpvPlayer({ game, selected, active, previousClip, nextAvailable, 
               onFocusCapture={holdFullscreenControls}
               onBlurCapture={revealFullscreenControls}
               className={fullscreen
-                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/15 bg-background p-3"
+                ? "pointer-events-auto mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl bg-background p-3 ring-2 ring-white"
                 : "contents"}
             >
               <Slider
