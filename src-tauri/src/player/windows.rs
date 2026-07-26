@@ -383,12 +383,16 @@ impl Player {
     fn snapshot(&mut self) -> MpvSnapshot {
         self.configure_all_audio_tracks();
         let media_ready = self.media_ready();
-        let position_seconds = media_ready
-            .then(|| self.get_double("time-pos").unwrap_or_default())
-            .unwrap_or_default();
-        let duration_seconds = media_ready
-            .then(|| self.get_double("duration").filter(|value| *value > 0.0))
-            .flatten();
+        let position_seconds = if media_ready {
+            self.get_double("time-pos").unwrap_or_default()
+        } else {
+            0.0
+        };
+        let duration_seconds = if media_ready {
+            self.get_double("duration").filter(|value| *value > 0.0)
+        } else {
+            None
+        };
         let paused = media_ready && self.get_flag("pause").unwrap_or(false);
         let seeking = media_ready && self.get_flag("seeking").unwrap_or(false);
         let idle = self.get_flag("core-idle").unwrap_or(true);
