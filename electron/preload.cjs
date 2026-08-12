@@ -5,7 +5,7 @@ async function invoke(channel, ...args) {
     return await ipcRenderer.invoke(channel, ...args);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
-    throw new Error(message.replace(/^Error invoking remote method '[^']+': Error: /, ""));
+    throw new Error(message.replace(/^Error invoking remote method '[^']+': Error: /, ""), { cause });
   }
 }
 
