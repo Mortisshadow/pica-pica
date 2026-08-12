@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownAZ, Film, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, ArrowDownAZ, ChevronDown, Film, RefreshCw, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FeaturedClip, FeaturedClipSkeleton } from "@/components/library/FeaturedClip";
 import { GameCard } from "@/components/library/GameCard";
@@ -7,7 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { libraryClient } from "@/data/library-client";
 import { useLibrary } from "@/features/library/LibraryProvider";
@@ -15,6 +15,12 @@ import { pluralizeClips } from "@/lib/utils";
 import type { Clip } from "@/types/library";
 
 type SortMode = "recent" | "title" | "clips";
+
+const sortLabels: Record<SortMode, string> = {
+  recent: "Recently played",
+  title: "Title",
+  clips: "Most clips",
+};
 
 export function LibraryPage() {
   const { library, scanning, rescan, error } = useLibrary();
@@ -85,19 +91,21 @@ export function LibraryPage() {
               <InputGroupAddon><Search className="size-4" /></InputGroupAddon>
               <InputGroupInput aria-label="Search games" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search games …" />
             </InputGroup>
-            <div className="relative">
-              <ArrowDownAZ className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-              <NativeSelect
-                value={sort}
-                onChange={(event) => setSort(event.target.value as SortMode)}
-                className="pl-10 sm:w-auto"
-                aria-label="Sort order"
-              >
-                <NativeSelectOption value="recent">Recently played</NativeSelectOption>
-                <NativeSelectOption value="title">Title</NativeSelectOption>
-                <NativeSelectOption value="clips">Most clips</NativeSelectOption>
-              </NativeSelect>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary" className="justify-between sm:min-w-48" aria-label={`Sort order: ${sortLabels[sort]}`}>
+                  <span className="flex items-center gap-2"><ArrowDownAZ className="size-4 text-muted-foreground" />{sortLabels[sort]}</span>
+                  <ChevronDown className="size-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortMode)}>
+                  <DropdownMenuRadioItem value="recent">Recently played</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="title">Title</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="clips">Most clips</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="secondary" onClick={() => void rescan()} disabled={scanning}>
               {scanning ? <Spinner /> : <RefreshCw className="size-4" />} {scanning ? "Scanning …" : "Rescan"}
             </Button>
