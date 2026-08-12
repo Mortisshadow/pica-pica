@@ -2,6 +2,7 @@ import { GitFork, Library, Settings } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { PicaMark } from "@/components/brand/PicaMark";
 import { Button } from "@/components/ui/button";
+import { libraryClient } from "@/data/library-client";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -45,7 +46,12 @@ export function AppShell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="icon" aria-label="Project on GitHub" disabled>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Open project on GitHub"
+              onClick={() => void libraryClient.openExternal("https://github.com/Mortisshadow/pica-pica")}
+            >
               <GitFork className="size-[18px]" />
             </Button>
           </div>
