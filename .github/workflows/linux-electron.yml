@@ -62,9 +62,9 @@ jobs:
 
       - name: Download and verify FFmpeg
         env:
-          FFMPEG_ARCHIVE: ffmpeg-n8.1.2-22-g94138f6973-linux64-lgpl-8.1.tar.xz
-          FFMPEG_SHA256: e514ab912281f881533804f36c1f6787b88b6fa4de4ca7ef43b61a3f87068d30
-          FFMPEG_RELEASE: autobuild-2026-07-18-13-13
+          FFMPEG_ARCHIVE: ffmpeg-n8.1.2-34-g9b6c8969e0-linux64-lgpl-8.1.tar.xz
+          FFMPEG_SHA256: 335150643f547f0b50a7878a27f3a55e1be84668bdb7652826fc58e2d8ae5544
+          FFMPEG_RELEASE: autobuild-2026-08-12-13-15
         run: |
           set -euo pipefail
           url="https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_RELEASE}/${FFMPEG_ARCHIVE}"
