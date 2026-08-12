@@ -1,3 +1,4 @@
+#[cfg(feature = "tauri-runtime")]
 mod commands;
 mod database;
 mod errors;
@@ -5,20 +6,31 @@ mod library;
 mod metadata;
 mod models;
 mod player;
+mod runtime;
 mod video;
+pub mod sidecar;
 
+#[cfg(feature = "tauri-runtime")]
 use commands::{
-    AppState, apply_game_metadata, configure_library, get_bootstrap,
+    apply_game_metadata, configure_library, get_bootstrap,
     get_external_player_availability, get_game_clips, get_library, get_provider_settings,
     open_external_playlist, save_provider_api_key, scan_library, search_game_metadata,
     set_custom_artwork, stop_external_player, update_game_metadata,
 };
+#[cfg(feature = "tauri-runtime")]
 use database::Database;
+#[cfg(feature = "tauri-runtime")]
 use metadata::OnlineMetadataService;
+#[cfg(feature = "tauri-runtime")]
 use player::ExternalPlayerService;
+#[cfg(feature = "tauri-runtime")]
+use runtime::AppState;
+#[cfg(feature = "tauri-runtime")]
 use tauri::Manager;
+#[cfg(feature = "tauri-runtime")]
 use video::FfmpegTools;
 
+#[cfg(feature = "tauri-runtime")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

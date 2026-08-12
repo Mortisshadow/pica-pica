@@ -6,7 +6,7 @@ Pica Pica turns local OBS Replay Buffer clips into a fast, private game library.
 
 ## Highlights
 
-- Native Windows and Linux desktop foundation with Tauri 2 and Rust
+- Native Windows desktop foundation with Tauri 2 and Rust; transitional Linux Electron AppImage path using the same Rust sidecar
 - Responsive React 19 interface built from shadcn/ui primitives and shared layout tokens
 - Native folder picker and asynchronous library scans
 - SQLite index with idempotent migrations and stable path-based clip IDs
@@ -27,7 +27,7 @@ The local vertical slice is implemented: onboarding → folder scan → game gal
 - Node.js 22 or newer
 - pnpm 11 or newer
 - Rust stable 1.85 or newer (current stable recommended)
-- Platform-specific [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+- Platform-specific [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for the Windows/Tauri host
 - Optional for development: `ffmpeg` and `ffprobe` on `PATH`; release builds bundle vetted binaries
 
 Compatible MP4/M4V/MOV clips encoded as H.264/AVC with an 8-bit 4:2:0 pixel format and AAC-LC audio play directly in the application through the platform WebView. HEVC, MKV, 10-bit video, unusual audio codecs, and clips that fail WebView playback can be handed to an installed VLC or mpv player as an ordered game playlist. Pica Pica never transcodes originals or creates large compatibility copies.
@@ -48,6 +48,8 @@ pnpm dev
 ```bash
 pnpm tauri dev
 ```
+
+The experimental Linux host runs Electron against the `pica-sidecar` Rust binary. Build the sidecar in an approved Linux environment, run `pnpm dev` in one terminal, then run `pnpm electron:dev:host` in another. Set `PICA_PICA_SIDECAR` when the binary is not at `src-tauri/target/debug/pica-sidecar`. The manual GitHub workflow performs the packaged build; it is the default validation path on personal development machines.
 
 Quality checks:
 
@@ -72,7 +74,7 @@ The manual `Desktop Preview` GitHub Actions workflow builds two unsigned test pa
 - Windows x64: NSIS setup executable (`.exe`)
 - Linux x64: AppImage (`.AppImage`)
 
-Open the repository's **Actions** tab, select **Desktop Preview**, choose **Run workflow**, and download the resulting artifact after both jobs finish. Preview artifacts are retained for seven days.
+Open the repository's **Actions** tab, select **Desktop Preview**, choose **Run workflow**, and download the resulting artifact after both jobs finish. Preview artifacts are retained for seven days. The separate **Linux Electron Preview** workflow builds an experimental x64 AppImage around the Rust sidecar; it is not yet included in tagged releases.
 
 Tagged versions are also published on the repository's [Releases page](https://github.com/Mortisshadow/pica-pica/releases). Preview releases remain unsigned, so Windows may display a SmartScreen warning. Release packages bundle pinned FFmpeg/ffprobe binaries for probing and thumbnails; VLC and mpv are never downloaded or bundled and must already be installed for external playback. The workflows verify fixed SHA-256 digests before packaging, include provenance records, and ship a `SHA256SUMS.txt` file for the finished installers. The maintainer procedure is documented in [docs/releasing.md](docs/releasing.md).
 

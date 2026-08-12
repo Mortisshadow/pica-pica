@@ -1,25 +1,16 @@
-use crate::database::{ClipPlaylist, Database};
 use crate::errors::{AppError, AppResult};
 use crate::library::execute_scan;
-use crate::metadata::{OnlineMetadataService, ProviderKey};
+use crate::metadata::ProviderKey;
 use crate::models::{
     ApiKeyUpdate, BootstrapState, ClipCursor, ClipPage, CustomArtworkUpdate, LibrarySnapshot,
     MetadataSearchResult, MetadataSelection, MetadataUpdate, ProviderSettings, ScanResult,
 };
-use crate::player::{
-    ExternalPlayerAvailability, ExternalPlayerKind, ExternalPlayerService, ExternalPlayerSession,
+use crate::player::{ExternalPlayerAvailability, ExternalPlayerKind, ExternalPlayerSession};
+use crate::runtime::{
+    AppState, playable_clip_paths, safe_image_extension, validate_clip_id, validate_game_id,
 };
-use crate::video::FfmpegTools;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use tauri::{Manager, State};
-
-#[derive(Debug)]
-pub struct AppState {
-    pub database: Database,
-    pub ffmpeg: FfmpegTools,
-    pub online_metadata: OnlineMetadataService,
-    pub external_player: ExternalPlayerService,
-}
 
 #[tauri::command]
 pub fn get_bootstrap(state: State<'_, AppState>) -> AppResult<BootstrapState> {
@@ -136,71 +127,6 @@ pub async fn stop_external_player(session_id: u64, state: State<'_, AppState>) -
         .map_err(|error| AppError::Task(error.to_string()))?
 }
 
-fn playable_clip_paths(playlist: ClipPlaylist) -> AppResult<(Vec<PathBuf>, usize)> {
-    let selected_id = playlist
-        .clips
-        .get(playlist.selected_index)
-        .map(|(id, _)| id.clone())
-        .ok_or_else(|| {
-            AppError::InvalidInput("The selected clip is not present in the playlist.".to_owned())
-        })?;
-    let mut paths = Vec::with_capacity(playlist.clips.len());
-    let mut selected_index = None;
-
-    for (clip_id, path) in playlist.clips {
-        let valid_file = path.is_absolute()
-            && std::fs::symlink_metadata(&path)
-                .is_ok_and(|metadata| metadata.file_type().is_file());
-        if !valid_file {
-            if clip_id == selected_id {
-                return Err(AppError::InvalidInput(
-                    "The original clip is no longer available.".to_owned(),
-                ));
-            }
-            continue;
-        }
-        let valid_playlist_path = path
-            .to_str()
-            .is_some_and(|value| !value.contains(['\r', '\n']));
-        if !valid_playlist_path {
-            if clip_id == selected_id {
-                return Err(AppError::InvalidInput(
-                    "The selected clip path cannot be added to a playlist.".to_owned(),
-                ));
-            }
-            continue;
-        }
-        if clip_id == selected_id {
-            selected_index = Some(paths.len());
-        }
-        paths.push(path);
-    }
-
-    let selected_index = selected_index.ok_or_else(|| {
-        AppError::InvalidInput("The selected clip is not playable anymore.".to_owned())
-    })?;
-    Ok((paths, selected_index))
-}
-
-fn validate_clip_id(clip_id: &str) -> AppResult<()> {
-    if clip_id.len() != 64 || !clip_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err(AppError::InvalidInput("Invalid clip ID.".to_owned()));
-    }
-    Ok(())
-}
-
-fn validate_game_id(game_id: &str) -> AppResult<()> {
-    if game_id.is_empty()
-        || game_id.len() > 128
-        || !game_id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    {
-        return Err(AppError::InvalidInput("Invalid game ID.".to_owned()));
-    }
-    Ok(())
-}
-
 #[tauri::command]
 pub fn update_game_metadata(
     update: MetadataUpdate,
@@ -313,28 +239,10 @@ pub async fn set_custom_artwork(
     .map_err(|error| AppError::Task(error.to_string()))?
 }
 
-fn safe_image_extension(path: &Path, bytes: &[u8]) -> AppResult<&'static str> {
-    let extension = match path
-        .extension()
-        .and_then(|value| value.to_str())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("jpg" | "jpeg") if bytes.starts_with(&[0xff, 0xd8, 0xff]) => Some("jpg"),
-        Some("png") if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => Some("png"),
-        Some("webp") if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => {
-            Some("webp")
-        }
-        _ => None,
-    };
-    extension.ok_or_else(|| {
-        AppError::InvalidInput("Valid JPG, PNG, and WebP files are supported.".to_owned())
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::database::ClipPlaylist;
 
     #[test]
     fn playable_paths_skip_missing_neighbours_and_recalculate_the_start_index() {

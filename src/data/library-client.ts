@@ -19,13 +19,19 @@ import type {
   ExternalPlayer,
   ExternalPlayerAvailability,
 } from "@/types/player";
+import type { LibraryElectronApi } from "@/types/electron";
+
+const electronApi = (): LibraryElectronApi | undefined => typeof window !== "undefined" ? window.picaPica : undefined;
+const desktopInvoke = <T>(method: string, args?: unknown) => { const api = electronApi(); return api ? api.invoke<T>(method, args) : null; };
 
 const pause = (duration = 350) => new Promise((resolve) => window.setTimeout(resolve, duration));
 
 export const libraryClient = {
-  isDesktop: isTauri,
+  isDesktop: () => isTauri() || Boolean(electronApi()),
 
   async bootstrap(): Promise<BootstrapState> {
+    const electron = desktopInvoke<BootstrapState>("get_bootstrap");
+    if (electron) return electron;
     if (!isTauri()) {
       await pause();
       return demoBootstrap;
@@ -34,6 +40,7 @@ export const libraryClient = {
   },
 
   async pickRoot(): Promise<string | null> {
+    if (electronApi()) return electronApi()!.pickRoot();
     if (!isTauri()) return "/Demo/OBS Replay Buffer";
     const selected = await open({
       title: "Choose the folder containing your OBS clips",
@@ -44,6 +51,8 @@ export const libraryClient = {
   },
 
   async configure(rootPath: string): Promise<ScanResult> {
+    const electron = desktopInvoke<ScanResult>("configure_library", { rootPath });
+    if (electron) return electron;
     if (!isTauri()) {
       await pause(800);
       return {
@@ -60,16 +69,22 @@ export const libraryClient = {
   },
 
   async scan(): Promise<ScanResult> {
+    const electron = desktopInvoke<ScanResult>("scan_library");
+    if (electron) return electron;
     if (!isTauri()) return this.configure(demoLibrary.rootPath);
     return invoke<ScanResult>("scan_library");
   },
 
   async snapshot(): Promise<LibrarySnapshot> {
+    const electron = desktopInvoke<LibrarySnapshot>("get_library");
+    if (electron) return electron;
     if (!isTauri()) return demoLibrary;
     return invoke<LibrarySnapshot>("get_library");
   },
 
   async gameClips(gameId: string, cursor: ClipCursor | null, limit = 48): Promise<ClipPage> {
+    const electron = desktopInvoke<ClipPage>("get_game_clips", { gameId, cursor, limit });
+    if (electron) return electron;
     if (!isTauri()) {
       await pause(120);
       return demoClipPage(gameId, cursor, limit);
@@ -78,6 +93,8 @@ export const libraryClient = {
   },
 
   async externalPlayerAvailability(): Promise<ExternalPlayerAvailability> {
+    const electron = desktopInvoke<ExternalPlayerAvailability>("get_external_player_availability");
+    if (electron) return electron;
     if (!isTauri()) {
       return {
         players: [
@@ -91,15 +108,20 @@ export const libraryClient = {
   },
 
   async openExternalPlaylist(gameId: string, clipId: string, player: ExternalPlayer): Promise<ExternalPlaybackSession> {
+    const electron = desktopInvoke<ExternalPlaybackSession>("open_external_playlist", { gameId, clipId, player });
+    if (electron) return electron;
     return invoke<ExternalPlaybackSession>("open_external_playlist", { gameId, clipId, player });
   },
 
   async stopExternalPlayer(sessionId: number): Promise<void> {
+    const electron = desktopInvoke<void>("stop_external_player", { sessionId });
+    if (electron) return electron;
     if (!isTauri()) return;
     return invoke<void>("stop_external_player", { sessionId });
   },
 
   async setFullscreen(fullscreen: boolean): Promise<void> {
+    if (electronApi()) { await electronApi()!.setFullscreen(fullscreen); return; }
     if (isTauri()) {
       await getCurrentWindow().setFullscreen(fullscreen);
       return;
@@ -109,6 +131,8 @@ export const libraryClient = {
   },
 
   async updateMetadata(update: MetadataUpdate): Promise<LibrarySnapshot> {
+    const electron = desktopInvoke<LibrarySnapshot>("update_game_metadata", { update });
+    if (electron) return electron;
     if (!isTauri()) {
       const game = demoLibrary.games.find((item) => item.id === update.gameId);
       if (game) {
@@ -120,11 +144,15 @@ export const libraryClient = {
   },
 
   async providerSettings(): Promise<ProviderSettings> {
+    const electron = desktopInvoke<ProviderSettings>("get_provider_settings");
+    if (electron) return electron;
     if (!isTauri()) return { rawgConfigured: false, steamGridDbConfigured: false };
     return invoke<ProviderSettings>("get_provider_settings");
   },
 
   async saveProviderKey(provider: "rawg" | "steamgriddb", apiKey: string): Promise<ProviderSettings> {
+    const electron = desktopInvoke<ProviderSettings>("save_provider_api_key", { update: { provider, apiKey } });
+    if (electron) return electron;
     if (!isTauri()) {
       await pause();
       return {
@@ -136,6 +164,8 @@ export const libraryClient = {
   },
 
   async searchMetadata(query: string): Promise<MetadataSearchResult[]> {
+    const electron = desktopInvoke<MetadataSearchResult[]>("search_game_metadata", { query });
+    if (electron) return electron;
     if (!isTauri()) {
       await pause();
       return demoLibrary.games
@@ -152,6 +182,8 @@ export const libraryClient = {
   },
 
   async applyMetadata(gameId: string, rawgId: string): Promise<LibrarySnapshot> {
+    const electron = desktopInvoke<LibrarySnapshot>("apply_game_metadata", { selection: { gameId, rawgId } });
+    if (electron) return electron;
     if (!isTauri()) {
       await pause();
       const candidate = demoLibrary.games.find((game) => game.metadataProviderId === rawgId || game.id === rawgId);
@@ -163,6 +195,7 @@ export const libraryClient = {
   },
 
   async pickArtwork(kind: ArtworkKind): Promise<string | null> {
+    if (electronApi()) return electronApi()!.pickArtwork(kind);
     if (!isTauri()) return null;
     const selected = await open({
       title: kind === "hero" ? "Choose a custom hero banner" : "Choose a custom poster",
@@ -174,6 +207,8 @@ export const libraryClient = {
   },
 
   async setCustomArtwork(gameId: string, kind: ArtworkKind, sourcePath: string): Promise<LibrarySnapshot> {
+    const electron = desktopInvoke<LibrarySnapshot>("set_custom_artwork", { update: { gameId, kind, sourcePath } });
+    if (electron) return electron;
     if (!isTauri()) return structuredClone(demoLibrary);
     return invoke<LibrarySnapshot>("set_custom_artwork", { update: { gameId, kind, sourcePath } });
   },
@@ -181,6 +216,7 @@ export const libraryClient = {
   async openExternal(url: string): Promise<void> {
     const target = new URL(url);
     if (target.protocol !== "https:") throw new Error("Only secure HTTPS links can be opened.");
+    if (electronApi()) { await electronApi()!.openExternal(target.href); return; }
     if (isTauri()) {
       await openUrl(target.href);
       return;
@@ -191,7 +227,9 @@ export const libraryClient = {
   },
 
   assetUrl(path: string | null): string | null {
-    if (!path || !isTauri()) return null;
+    if (!path) return null;
+    if (electronApi()) return electronApi()!.assetUrl(path);
+    if (!isTauri()) return null;
     return convertFileSrc(path);
   },
 };

@@ -1,0 +1,83 @@
+name: Linux Electron Preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-electron-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Linux x64 Electron AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Linux dependencies
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y
+          build-essential
+          patchelf
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: electron-linux
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download and verify FFmpeg
+        env:
+          FFMPEG_ARCHIVE: ffmpeg-n8.1.2-22-g94138f6973-linux64-lgpl-8.1.tar.xz
+          FFMPEG_SHA256: e514ab912281f881533804f36c1f6787b88b6fa4de4ca7ef43b61a3f87068d30
+          FFMPEG_RELEASE: autobuild-2026-07-18-13-13
+        run: |
+          set -euo pipefail
+          url="https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_RELEASE}/${FFMPEG_ARCHIVE}"
+          curl --proto '=https' --tlsv1.2 --fail --location --retry 3 "$url" --output "$FFMPEG_ARCHIVE"
+          echo "${FFMPEG_SHA256}  ${FFMPEG_ARCHIVE}" | sha256sum --check --strict
+          mkdir -p ffmpeg-extract src-tauri/binaries
+          tar --extract --xz --file "$FFMPEG_ARCHIVE" --directory ffmpeg-extract
+          root="$(find ffmpeg-extract -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$root"
+          install -m 755 "$root/bin/ffmpeg" src-tauri/binaries/ffmpeg
+          install -m 755 "$root/bin/ffprobe" src-tauri/binaries/ffprobe
+          find "$root" -maxdepth 1 -type f -exec cp '{}' src-tauri/binaries/ \;
+          cp docs/ffmpeg-provenance.md src-tauri/binaries/FFMPEG-PROVENANCE.txt
+
+      - name: Build Rust sidecar
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml --bin pica-sidecar --no-default-features
+
+      - name: Build Electron AppImage
+        run: pnpm electron:build:linux
+
+      - name: Upload Electron AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: pica-pica-linux-x64-electron-preview
+          path: dist-electron/*.AppImage
+          if-no-files-found: error
+          retention-days: 7

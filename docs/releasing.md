@@ -22,8 +22,10 @@ The workflow builds and attaches:
 
 Each installer contains the pinned FFmpeg and ffprobe build, its upstream notices, and the local provenance record. The workflow verifies the downloaded FFmpeg archive before packaging.
 
+Linux Electron packaging is a separate manually dispatched workflow (`Linux Electron Preview`). It builds the Rust `pica-sidecar`, verifies the same pinned Linux FFmpeg archive, installs dependencies with `pnpm install --frozen-lockfile`, and invokes the Electron AppImage build script. The artifact remains separate from tagged releases until migration and real-device validation are complete.
+
 VLC and mpv are not part of the installer. External playback uses an installation already present on the user's system.
 
 ## Signing status
 
-Preview packages are currently unsigned. Windows may show a SmartScreen warning. Do not publish a stable release until the signing and release-key process is documented and tested.
+Preview packages are currently unsigned. Windows may show a SmartScreen warning. Do not publish a stable release until signing, Electron IPC review, and real-device Linux testing are documented and tested.

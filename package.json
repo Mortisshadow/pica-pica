@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
+  "main": "electron/main.mjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -13,7 +14,9 @@
     "typecheck": "tsc -b --pretty false",
     "check": "pnpm lint && pnpm test && pnpm build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "electron:dev:host": "PICA_PICA_DEV_SERVER_URL=http://127.0.0.1:1420 electron .",
+    "electron:build:linux": "pnpm build && electron-builder --linux AppImage --x64"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
@@ -52,6 +55,37 @@
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.64.0",
     "vite": "^7.0.4",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "electron": "43.2.0",
+    "electron-builder": "26.15.7"
+  },
+  "build": {
+    "appId": "app.picapica.desktop",
+    "productName": "Pica Pica",
+    "asar": true,
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "src-tauri/target/release/pica-sidecar",
+        "to": "bin/pica-sidecar"
+      },
+      {
+        "from": "src-tauri/binaries",
+        "to": "native-resources/bin"
+      }
+    ],
+    "linux": {
+      "target": ["AppImage"],
+      "category": "AudioVideo",
+      "icon": "src-tauri/icons/icon.png",
+      "artifactName": "Pica-Pica-${version}-linux-${arch}.${ext}"
+    }
   }
 }
