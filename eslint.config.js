@@ -13,6 +13,7 @@ export default tseslint.config(
       globals: { process: "readonly", URL: "readonly", Response: "readonly", setTimeout: "readonly", clearTimeout: "readonly" },
     },
   },
+  ...tseslint.configs.recommended,
   {
     files: ["electron/preload.cjs"],
     languageOptions: {
@@ -24,7 +25,6 @@ export default tseslint.config(
       "@typescript-eslint/no-require-imports": "off",
     },
   },
-  ...tseslint.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
