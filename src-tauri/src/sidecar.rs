@@ -169,7 +169,10 @@ fn worker_loop(
             return Ok(());
         };
         let id = request.id;
-        let result = if matches!(request.method.as_str(), "configure_library" | "scan_library") {
+        let result = if matches!(
+            request.method.as_str(),
+            "configure_library" | "scan_library"
+        ) {
             let _guard = scan_lock
                 .lock()
                 .map_err(|_| io::Error::other("The scan coordinator is unavailable."))?;
@@ -242,11 +245,11 @@ fn dispatch(state: &AppState, method: &str, args: Value) -> AppResult<Value> {
                     "Invalid clip page request.".to_owned(),
                 ));
             }
-            serialize(
-                state
-                    .database
-                    .load_clip_page(&args.game_id, args.cursor.as_ref(), args.limit)?,
-            )
+            serialize(state.database.load_clip_page(
+                &args.game_id,
+                args.cursor.as_ref(),
+                args.limit,
+            )?)
         }
         "configure_library" => {
             let args: ConfigureArgs = deserialize(args)?;
@@ -371,11 +374,7 @@ fn set_custom_artwork(state: &AppState, update: CustomArtworkUpdate) -> AppResul
     let bytes = std::fs::read(&source)?;
     let extension = safe_image_extension(&source, &bytes)?;
     let hash = blake3::hash(&bytes).to_hex();
-    let directory = state
-        .database
-        .cache_path()
-        .join("artwork")
-        .join("manual");
+    let directory = state.database.cache_path().join("artwork").join("manual");
     std::fs::create_dir_all(&directory)?;
     let destination = directory.join(format!(
         "{}-{}-{}.{}",

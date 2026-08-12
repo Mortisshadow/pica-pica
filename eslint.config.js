@@ -10,7 +10,7 @@ export default tseslint.config(
     files: ["electron/main.mjs"],
     languageOptions: {
       ecmaVersion: 2024,
-      globals: { process: "readonly", URL: "readonly", Response: "readonly", setTimeout: "readonly" },
+      globals: { process: "readonly", URL: "readonly", Response: "readonly", setTimeout: "readonly", clearTimeout: "readonly" },
     },
   },
   {
@@ -19,6 +19,9 @@ export default tseslint.config(
       ecmaVersion: 2022,
       sourceType: "commonjs",
       globals: { require: "readonly" },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
     },
   },
   ...tseslint.configs.recommended,
