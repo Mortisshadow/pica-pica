@@ -2,13 +2,15 @@
 
 ## Boundaries
 
-Pica Pica keeps trusted filesystem traversal, persistence, video probing, thumbnail generation, and external-player hand-off in Rust. React and the platform WebView own compatible in-app playback and its control surface. The frontend reaches native operations through a small typed client in `src/data/library-client.ts`.
+Pica Pica keeps trusted filesystem traversal, persistence, video probing, thumbnail generation, and external-player hand-off in Rust. React and the desktop renderer own compatible HTML5 playback and its control surface. Windows continues to use Tauri; Linux has a transitional Electron host with the same Rust services and typed client contract.
 
-The browser demo adapter is selected only when the Tauri runtime is absent. It lets contributors build and review the interface without granting filesystem access or sharing private media.
+On Linux, Electron starts `pica-sidecar` with explicit application-data and resource directories. Requests and responses use ID-correlated line-delimited JSON; a bounded worker pool keeps reads responsive while scan mutations are serialized. The renderer receives one method per privileged operation through a context-isolated preload bridge. It never receives Node.js, filesystem, process, or generic IPC access.
+
+The browser demo adapter is selected only when neither the Tauri runtime nor the Electron preload bridge is present. It lets contributors build and review the interface without granting filesystem access or sharing private media.
 
 ## Storage decision
 
-The primary database and derived cache live under Tauri's application data directory. Storing `.pica-pica` beside the selected root would make portable backups convenient, but it also fails on read-only folders, network mounts, and managed locations. A later portable mode can export or relocate the cache explicitly.
+The primary database and derived cache live under the platform application-data directory. On Linux, Electron deliberately passes Tauri's existing `app.picapica.desktop` XDG data path to the Rust sidecar instead of using Electron's Chromium profile directory, preserving existing libraries.
 
 SQLite owns the durable index. `PRAGMA user_version` drives migrations, WAL permits responsive reads during updates, and paths are unique. Each scan uses a monotonically increasing generation: upserts mark current rows and a final delete removes stale clips and games only after a complete directory walk. Manual game metadata survives rescans.
 
@@ -52,3 +54,7 @@ API keys are user-owned and stored through the native credential service, never 
 - A content security policy limits images and media to local asset sources.
 - Remote artwork is downloaded by Rust, validated and served through the local asset protocol; the WebView never receives provider credentials.
 - Cache filenames are generated from hashes or validated identifiers, preventing path traversal.
+
+Linux Electron keeps Node integration disabled and exposes only a minimal validated preload bridge to the renderer; requests are forwarded to the Rust sidecar. This transitional path still requires distribution-wide runtime and sandbox review.
+
+The `pica-asset` protocol canonicalizes an opened file descriptor and only serves regular files below the configured library root or application cache. It implements byte ranges for HTML video seeking. Electron blocks renderer navigation, new windows, webviews, and permission requests; external links must be credential-free HTTPS URLs and are opened by the main process.

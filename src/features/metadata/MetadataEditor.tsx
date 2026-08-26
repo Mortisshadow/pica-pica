@@ -14,6 +14,10 @@ import { libraryClient } from "@/data/library-client";
 import { useLibrary } from "@/features/library/LibraryProvider";
 import type { ArtworkKind, Game, MetadataSearchResult } from "@/types/library";
 
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
 export function MetadataEditor({ game, onClose }: { game: Game; onClose: () => void }) {
   const { updateMetadata, applyMetadata, setCustomArtwork } = useLibrary();
   const [title, setTitle] = useState(game.title);
@@ -34,7 +38,7 @@ export function MetadataEditor({ game, onClose }: { game: Game; onClose: () => v
     try {
       setResults(await libraryClient.searchMetadata(title));
     } catch (cause) {
-      setError(String(cause));
+      setError(errorMessage(cause));
     } finally {
       setSearching(false);
     }
@@ -47,7 +51,7 @@ export function MetadataEditor({ game, onClose }: { game: Game; onClose: () => v
       await applyMetadata(game.id, result.providerId);
       onClose();
     } catch (cause) {
-      setError(String(cause));
+      setError(errorMessage(cause));
     } finally {
       setApplyingId(null);
     }
@@ -60,7 +64,7 @@ export function MetadataEditor({ game, onClose }: { game: Game; onClose: () => v
       const path = await libraryClient.pickArtwork(kind);
       if (path) await setCustomArtwork(game.id, kind, path);
     } catch (cause) {
-      setError(String(cause));
+      setError(errorMessage(cause));
     } finally {
       setArtworkKind(null);
     }
@@ -81,7 +85,7 @@ export function MetadataEditor({ game, onClose }: { game: Game; onClose: () => v
       });
       onClose();
     } catch (cause) {
-      setError(String(cause));
+      setError(errorMessage(cause));
     } finally {
       setSaving(false);
     }

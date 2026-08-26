@@ -130,10 +130,15 @@ impl OnlineMetadataService {
                 ("page_size", "8"),
             ])
             .send()
-            .and_then(Response::error_for_status)
-            .map_err(network_error)?
+            .map_err(|error| provider_request_error("RAWG", error))?
+            .error_for_status()
+            .map_err(|error| provider_request_error("RAWG", error))?
             .json::<RawgSearchResponse>()
-            .map_err(network_error)?;
+            .map_err(|_| {
+                AppError::Network(
+                    "RAWG returned an unreadable response. Try again later.".to_owned(),
+                )
+            })?;
 
         Ok(response
             .results
@@ -162,10 +167,15 @@ impl OnlineMetadataService {
             .get(format!("https://api.rawg.io/api/games/{numeric_id}"))
             .query(&[("key", key.as_str())])
             .send()
-            .and_then(Response::error_for_status)
-            .map_err(network_error)?
+            .map_err(|error| provider_request_error("RAWG", error))?
+            .error_for_status()
+            .map_err(|error| provider_request_error("RAWG", error))?
             .json::<RawgGame>()
-            .map_err(network_error)?;
+            .map_err(|_| {
+                AppError::Network(
+                    "RAWG returned an unreadable response. Try again later.".to_owned(),
+                )
+            })?;
 
         let cache_file = self.metadata_cache.join(format!("rawg-{numeric_id}.json"));
         let encoded = serde_json::to_vec_pretty(&details)
@@ -352,6 +362,24 @@ impl OnlineMetadataService {
 
 fn network_error(error: impl std::fmt::Display) -> AppError {
     AppError::Network(error.to_string())
+}
+
+fn provider_request_error(provider: &str, error: reqwest::Error) -> AppError {
+    let detail = if error.is_timeout() {
+        "The request timed out. Try again later."
+    } else if let Some(status) = error.status() {
+        match status.as_u16() {
+            401 | 403 => "The API key was rejected. Check it in Settings.",
+            429 => "The service rate limit was reached. Try again later.",
+            500..=599 => "The service is temporarily unavailable. Try again later.",
+            _ => "The service rejected the request. Try again later.",
+        }
+    } else if error.is_connect() {
+        "A connection could not be established. Check your internet connection, proxy, and system clock."
+    } else {
+        "The request could not be completed. Try again later."
+    };
+    AppError::Network(format!("{provider}: {detail}"))
 }
 
 fn year_from_date(date: Option<&str>) -> Option<u16> {

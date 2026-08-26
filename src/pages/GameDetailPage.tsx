@@ -167,7 +167,7 @@ export function GameDetailPage() {
               ) : null}
               {game.releaseYear ? <Badge><Calendar className="mr-1.5 size-3" /> {game.releaseYear}</Badge> : null}
             </div>
-            <h1 className="mt-5 text-5xl font-black leading-[.9] tracking-[-.07em] sm:text-7xl lg:text-8xl">{game.title}</h1>
+            <h1 className="mt-5 break-words text-5xl font-black leading-[1.04] tracking-[-.07em] sm:text-7xl lg:text-8xl">{game.title}</h1>
             <div className="mt-6 flex flex-wrap gap-2">{game.genres.map((genre) => <Badge key={genre}>{genre}</Badge>)}</div>
             <p className="mt-6 max-w-2xl overflow-hidden text-sm leading-7 text-white/65 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] sm:text-base">
               {game.description ?? `The “${game.folderName}” folder is ready. Add game details to complete your library.`}

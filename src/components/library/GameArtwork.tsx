@@ -52,7 +52,7 @@ export function GameArtwork({ title, start, end, variant = "poster", imageUrl, c
                 {initials}
               </span>
             </div>
-            <div className="max-w-[90%] text-[clamp(1rem,8cqw,1.65rem)] font-black uppercase leading-[.92] tracking-[-.045em] text-white drop-shadow-xl">
+            <div className="max-w-[90%] break-words text-[clamp(1rem,8cqw,1.65rem)] font-black uppercase leading-[1.08] tracking-[-.045em] text-white drop-shadow-xl">
               {title}
             </div>
           </div>

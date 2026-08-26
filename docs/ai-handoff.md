@@ -91,14 +91,14 @@ Linux discovery covers `PATH`, common `/usr` locations, Snap launchers, and syst
 
 ## Packaging and releases
 
-- Tauri 2 and Rust provide Windows/Linux desktop packaging.
+- Tauri 2 and Rust provide Windows packaging. Linux has a transitional Electron AppImage path launching the same Rust sidecar behind a minimal preload bridge.
 - React 19, TypeScript, Tailwind, motion, and shadcn/Radix primitives provide the UI.
 - Public packages bundle pinned, checksum-verified LGPL-compatible FFmpeg/ffprobe builds for probing and thumbnails.
 - Releases do not bundle media players.
 - Preview packages are unsigned; Windows SmartScreen warnings are expected.
 - `Desktop Preview` is a manually dispatched artifact workflow.
 - `Preview Release` runs only for immutable tags matching `v*-preview.*`.
-- A release publishes Windows NSIS, Linux AppImage, and `SHA256SUMS.txt`.
+- Preview Release publishes Windows NSIS and the legacy Tauri Linux AppImage. A separate manual workflow produces a Linux Electron AppImage artifact; it is not part of tagged releases yet.
 - Always merge through a green PR before tagging.
 
 ## Safety and maintainer workflow
@@ -123,7 +123,7 @@ Do not treat package popularity as proof of safety. Do not add or update depende
 - Signing for Windows and other supported targets
 - SBOM generation and automated dependency auditing
 - Documented release-key handling
-- More real-device Linux testing across AppImage distributions and external-player installation methods
+- More real-device Linux testing across Electron/Tauri AppImage distributions, app-data migration, and external-player installation methods
 - ARM64 packaging only if supported and tested deliberately
 
 Do not call a release stable until signing, SBOM/audit policy, and release-key handling are implemented and documented.

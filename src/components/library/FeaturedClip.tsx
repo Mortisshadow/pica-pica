@@ -37,7 +37,7 @@ export function FeaturedClip({ game, clip }: FeaturedClipProps) {
           <Badge variant="secondary" className="border-white/15 bg-black/35 uppercase tracking-[.14em] text-white/80 backdrop-blur-md">
             Newest clip
           </Badge>
-          <h2 className="mt-5 text-balance text-3xl font-black tracking-[-.045em] text-white sm:text-4xl lg:text-5xl">
+          <h2 className="mt-5 break-words text-balance text-3xl font-black leading-[1.08] tracking-[-.045em] text-white sm:text-4xl lg:text-5xl">
             {game.title}
           </h2>
           <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/65">
@@ -117,7 +117,7 @@ export function FeaturedClipSkeleton({ game }: { game: Game }) {
           <Badge variant="secondary" className="border-white/15 bg-black/35 uppercase tracking-[.14em] text-white/80 backdrop-blur-md">
             Newest clip
           </Badge>
-          <h2 className="mt-5 text-balance text-3xl font-black tracking-[-.045em] text-white sm:text-4xl lg:text-5xl">
+          <h2 className="mt-5 break-words text-balance text-3xl font-black leading-[1.08] tracking-[-.045em] text-white sm:text-4xl lg:text-5xl">
             {game.title}
           </h2>
           <Skeleton className="mt-4 h-4 w-56 max-w-full" />

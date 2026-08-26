@@ -53,3 +53,9 @@ jobs:
       - name: Test
         working-directory: src-tauri
         run: cargo test --locked
+      - name: Check Linux Electron sidecar without Tauri
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
+          cargo clippy --locked --no-default-features --bin pica-sidecar -- -D warnings
+          cargo test --locked --no-default-features --lib

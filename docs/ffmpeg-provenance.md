@@ -6,11 +6,11 @@ Pica Pica preview installers bundle the `ffmpeg` and `ffprobe` command-line exec
 
 - Project: FFmpeg
 - Upstream source: <https://github.com/FFmpeg/FFmpeg>
-- FFmpeg revision: `94138f6973`
+- FFmpeg revision: `9b6c8969e0`
 - Build provider: BtbN/FFmpeg-Builds
 - Build scripts: <https://github.com/BtbN/FFmpeg-Builds>
-- Pinned release identifier: `autobuild-2026-07-18-13-13`
-- Release URL: <https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-07-18-13-13>
+- Pinned release identifier: `autobuild-2026-08-12-13-15`
+- Release URL: <https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-08-12-13-15>
 - Variant: FFmpeg 8.1, x86-64, static LGPL build
 
 The FFmpeg project links BtbN as a Windows binary provider from its official download page. Pica Pica nevertheless treats the archive as untrusted input and verifies the pinned SHA-256 digest before extraction.
@@ -19,8 +19,8 @@ The FFmpeg project links BtbN as a Windows binary provider from its official dow
 
 | Platform | Archive | SHA-256 |
 | --- | --- | --- |
-| Windows x64 | `ffmpeg-n8.1.2-22-g94138f6973-win64-lgpl-8.1.zip` | `268f45c3d6d17718bb84e3b0a7f3155d966d4b65f2fe8d059c8598a38bbe01fd` |
-| Linux x64 | `ffmpeg-n8.1.2-22-g94138f6973-linux64-lgpl-8.1.tar.xz` | `e514ab912281f881533804f36c1f6787b88b6fa4de4ca7ef43b61a3f87068d30` |
+| Windows x64 | `ffmpeg-n8.1.2-34-g9b6c8969e0-win64-lgpl-8.1.zip` | `2c1363eaf5238c2bf6d1c4815b87fc305d161931ced08748fac634b6580e74e0` |
+| Linux x64 | `ffmpeg-n8.1.2-34-g9b6c8969e0-linux64-lgpl-8.1.tar.xz` | `335150643f547f0b50a7878a27f3a55e1be84668bdb7652826fc58e2d8ae5544` |
 
 The workflow fails before extraction when a digest differs. The provider's root-level license, readme and build-information files are copied beside the executables and included in the application resources.
 

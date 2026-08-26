@@ -17,13 +17,15 @@ The Preview Release workflow rejects a tag whose base version does not match all
 The workflow builds and attaches:
 
 - a Windows x64 NSIS installer;
-- a Linux x64 AppImage;
+- a Linux x64 Electron AppImage;
 - `SHA256SUMS.txt` covering both installers.
 
 Each installer contains the pinned FFmpeg and ffprobe build, its upstream notices, and the local provenance record. The workflow verifies the downloaded FFmpeg archive before packaging.
+
+Linux Electron packaging is also available through the separate `Linux Electron Preview` workflow for pull-request and manual validation. Tagged preview releases use the same Rust `pica-sidecar`, pinned Linux FFmpeg archive, frozen frontend dependencies, and Electron AppImage build path.
 
 VLC and mpv are not part of the installer. External playback uses an installation already present on the user's system.
 
 ## Signing status
 
-Preview packages are currently unsigned. Windows may show a SmartScreen warning. Do not publish a stable release until the signing and release-key process is documented and tested.
+Preview packages are currently unsigned. Windows may show a SmartScreen warning. Do not publish a stable release until signing, Electron IPC review, and real-device Linux testing are documented and tested.

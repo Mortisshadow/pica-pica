@@ -70,7 +70,7 @@ export function HtmlVideoPlayer({
       return;
     }
     controlsTimerRef.current = window.setTimeout(() => {
-      const controlsActive = controlsRef.current?.matches(":hover, :focus-within") ?? false;
+      const controlsActive = controlsRef.current?.querySelector(":focus-visible") !== null;
       if (!controlsActive) setControlsVisible(false);
       controlsTimerRef.current = null;
     }, CONTROLS_HIDE_DELAY);
@@ -158,7 +158,7 @@ export function HtmlVideoPlayer({
     clearControlsTimer();
     if (!paused) {
       controlsTimerRef.current = window.setTimeout(() => {
-        const controlsActive = controlsRef.current?.matches(":hover, :focus-within") ?? false;
+        const controlsActive = controlsRef.current?.querySelector(":focus-visible") !== null;
         if (!controlsActive) setControlsVisible(false);
         controlsTimerRef.current = null;
       }, CONTROLS_HIDE_DELAY);
@@ -397,14 +397,11 @@ export function HtmlVideoPlayer({
           "absolute inset-x-0 bottom-0 z-10 p-3 sm:p-4",
           fullscreen && "px-[clamp(1rem,3vw,3rem)] pb-5",
           !controlsVisible && "pointer-events-none opacity-0",
-          "transition-opacity duration-200 ease-out",
+          "transition-opacity duration-200 ease-out motion-reduce:transition-none",
         )}
       >
         <div
           ref={controlsRef}
-          onPointerEnter={holdControls}
-          onPointerMove={holdControls}
-          onPointerLeave={scheduleControlsHide}
           onFocusCapture={holdControls}
           onBlurCapture={scheduleControlsHide}
           className="mx-auto flex w-full max-w-[72rem] flex-col gap-2.5 rounded-2xl border border-white/15 bg-black/85 p-3 shadow-2xl"
