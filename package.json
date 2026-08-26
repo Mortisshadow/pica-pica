@@ -16,7 +16,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "electron:dev:host": "PICA_PICA_DEV_SERVER_URL=http://127.0.0.1:1420 electron .",
-    "electron:build:linux": "pnpm build && electron-builder --linux AppImage --x64"
+    "electron:build:linux": "pnpm build && electron-builder --linux AppImage --x64 --publish never"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",
