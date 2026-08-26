@@ -72,9 +72,9 @@ pnpm tauri build --no-bundle
 The manual `Desktop Preview` GitHub Actions workflow builds two unsigned test packages:
 
 - Windows x64: NSIS setup executable (`.exe`)
-- Linux x64: AppImage (`.AppImage`)
+- Linux x64: legacy Tauri AppImage (`.AppImage`)
 
-Open the repository's **Actions** tab, select **Desktop Preview**, choose **Run workflow**, and download the resulting artifact after both jobs finish. Preview artifacts are retained for seven days. The separate **Linux Electron Preview** workflow builds an experimental x64 AppImage around the Rust sidecar; it is not yet included in tagged releases.
+Open the repository's **Actions** tab, select **Desktop Preview**, choose **Run workflow**, and download the resulting artifact after both jobs finish. Preview artifacts are retained for seven days. The separate **Linux Electron Preview** workflow builds the same x64 Electron/Rust-sidecar package for pull-request and manual validation. Tagged previews publish it alongside the Windows installer.
 
 Tagged versions are also published on the repository's [Releases page](https://github.com/Mortisshadow/pica-pica/releases). Preview releases remain unsigned, so Windows may display a SmartScreen warning. Release packages bundle pinned FFmpeg/ffprobe binaries for probing and thumbnails; VLC and mpv are never downloaded or bundled and must already be installed for external playback. The workflows verify fixed SHA-256 digests before packaging, include provenance records, and ship a `SHA256SUMS.txt` file for the finished installers. The maintainer procedure is documented in [docs/releasing.md](docs/releasing.md).
 

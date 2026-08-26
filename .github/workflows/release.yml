@@ -23,16 +23,17 @@ jobs:
         include:
           - name: Windows x64 (NSIS)
             os: windows-latest
+            runtime: tauri
             bundle: nsis
             slug: windows-x64
             artifact-path: src-tauri/target/release/bundle/nsis/*.exe
             ffmpeg-archive: ffmpeg-n8.1.2-34-g9b6c8969e0-win64-lgpl-8.1.zip
             ffmpeg-sha256: 2c1363eaf5238c2bf6d1c4815b87fc305d161931ced08748fac634b6580e74e0
-          - name: Linux x64 (AppImage)
+          - name: Linux x64 Electron (AppImage)
             os: ubuntu-22.04
-            bundle: appimage
+            runtime: electron
             slug: linux-x64
-            artifact-path: src-tauri/target/release/bundle/appimage/*.AppImage
+            artifact-path: dist-electron/*.AppImage
             ffmpeg-archive: ffmpeg-n8.1.2-34-g9b6c8969e0-linux64-lgpl-8.1.tar.xz
             ffmpeg-sha256: 335150643f547f0b50a7878a27f3a55e1be84668bdb7652826fc58e2d8ae5544
 
@@ -63,14 +64,7 @@ jobs:
         run: >-
           sudo apt-get update &&
           sudo apt-get install -y
-          libwebkit2gtk-4.1-dev
-          libappindicator3-dev
-          librsvg2-dev
-          gstreamer1.0-libav
-          gstreamer1.0-plugins-base
-          gstreamer1.0-plugins-good
-          gstreamer1.0-plugins-bad
-          gstreamer1.0-pulseaudio
+          build-essential
           patchelf
 
       - name: Install pnpm
@@ -145,8 +139,17 @@ jobs:
           & .\src-tauri\binaries\ffmpeg.exe -version
           & .\src-tauri\binaries\ffprobe.exe -version
 
-      - name: Build unsigned release package
+      - name: Build Windows Tauri NSIS package
+        if: matrix.runtime == 'tauri'
         run: pnpm tauri build --ci --no-sign --bundles ${{ matrix.bundle }}
+
+      - name: Build Linux Rust sidecar
+        if: matrix.runtime == 'electron'
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml --bin pica-sidecar --no-default-features
+
+      - name: Build Linux Electron AppImage
+        if: matrix.runtime == 'electron'
+        run: pnpm electron:build:linux
 
       - name: Upload release package
         uses: actions/upload-artifact@v7
@@ -193,4 +196,4 @@ jobs:
             --prerelease \
             --generate-notes \
             --title "Pica Pica ${GITHUB_REF_NAME}" \
-            --notes "Unsigned preview build for testing. Windows may display a SmartScreen warning. Compatible H.264/AVC and AAC-LC clips play inside Pica Pica; HEVC and other formats require a separately installed VLC or mpv. Media players are not bundled. FFmpeg provenance and license notices are bundled for local probing and thumbnails."
+            --notes "Unsigned preview build for testing. Windows uses Tauri and may display a SmartScreen warning; Linux uses the Electron AppImage runtime. Compatible H.264/AVC and AAC-LC clips play inside Pica Pica; HEVC and other formats require a separately installed VLC or mpv. Media players are not bundled. FFmpeg provenance and license notices are bundled for local probing and thumbnails."
